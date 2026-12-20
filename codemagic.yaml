@@ -9,3 +9,60 @@ workflows:
       vars:
         BUNDLE_ID: "hotmail.com.Y2luZH.cindylau9999"
         APPLE_TEAM_ID: "P7L7NH2W5Z"
+      node: latest
+      xcode: latest
+    scripts:
+      - name: Initialize Capacitor iOS project
+        script: |
+          set -e
+          mkdir -p www
+          cp index.html www/index.html
+          cat << 'EOF' > package.json
+          {
+            "name": "luminahaven",
+            "version": "1.1.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "^6.0.0",
+              "@capacitor/ios": "^6.0.0"
+            }
+          }
+          EOF
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "hotmail.com.Y2luZH.cindylau9999",
+            "appName": "LuminaHaven",
+            "webDir": "www"
+          }
+          EOF
+          npm install
+          npx cap add ios || true
+          npx cap sync ios
+      - name: Set up code signing and build IPA
+        script: |
+          set -e
+          xcode-project use-profiles --warn-only || true
+          cd ios/App
+          xcodebuild archive \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=$APPLE_TEAM_ID \
+            -allowProvisioningUpdates
+          xcodebuild -exportArchive \
+            -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+            -exportPath $CM_BUILD_DIR/ipa \
+            -exportOptionsPlist /Users/builder/export_options.plist || \
+          xcodebuild -exportArchive \
+            -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+            -exportPath $CM_BUILD_DIR/ipa \
+            -allowProvisioningUpdates
+    artifacts:
+      - $CM_BUILD_DIR/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
