@@ -46,25 +46,35 @@ workflows:
           set -e
           xcode-project use-profiles --warn-only || true
           cd ios/App
+          mkdir -p $CM_BUILD_DIR/ipa
+          cat << 'EOF' > $CM_BUILD_DIR/ExportOptions.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>P7L7NH2W5Z</string>
+          </dict>
+          </plist>
+          EOF
           xcodebuild archive \
             -workspace App.xcworkspace \
             -scheme App \
             -configuration Release \
             -archivePath $CM_BUILD_DIR/build/App.xcarchive \
-            CODE_SIGN_STYLE=Automatic \
-            DEVELOPMENT_TEAM=$APPLE_TEAM_ID \
             -allowProvisioningUpdates
           xcodebuild -exportArchive \
             -archivePath $CM_BUILD_DIR/build/App.xcarchive \
             -exportPath $CM_BUILD_DIR/ipa \
-            -exportOptionsPlist /Users/builder/export_options.plist || \
-          xcodebuild -exportArchive \
-            -archivePath $CM_BUILD_DIR/build/App.xcarchive \
-            -exportPath $CM_BUILD_DIR/ipa \
+            -exportOptionsPlist $CM_BUILD_DIR/ExportOptions.plist \
             -allowProvisioningUpdates
     artifacts:
       - $CM_BUILD_DIR/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
+      - $CM_BUILD_DIR/build/*.xcarchive
     publishing:
       app_store_connect:
         auth: integration
