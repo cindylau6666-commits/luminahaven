@@ -3,19 +3,12 @@ workflows:
     name: LuminaHaven iOS Release
     max_build_duration: 60
     instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: LUMINAHAVEN
     environment:
       vars:
         BUNDLE_ID: "hotmail.com.Y2luZH.cindylau9999"
-        APP_STORE_CONNECT_ISSUER_ID: "9f90852b-806f-47fd-8dce-2f66fc923acf"
-        APP_STORE_CONNECT_KEY_IDENTIFIER: "LRZ3XGJ9Y9"
         APPLE_TEAM_ID: "P7L7NH2W5Z"
-        APP_STORE_CONNECT_PRIVATE_KEY: |
-          -----BEGIN PRIVATE KEY-----
-          MIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQgrR0Z/ywh6uI+sAey
-          tNOI/pmHkrJUUTD05MELlPcihb2gCgYIKoZIzj0DAQehRANCAARc6B3nu2e9qerZ
-          CnQ49Gdmcz7cUd3Z+XIcSeTs1LMmb0Kk0ej7Rzp4CJO7Icbx5IBdxioaoaWMx+Hf
-          vUS3OcGe
-          -----END PRIVATE KEY-----
       node: latest
       xcode: latest
     scripts:
@@ -27,63 +20,68 @@ workflows:
           cat << 'EOF' > package.json
           {
             "name": "luminahaven",
-            "version": "1.0.0",
-            "private": true
+            "version": "1.1.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "^6.0.0",
+              "@capacitor/ios": "^6.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^6.0.0"
+            }
           }
           EOF
-          cat << EOF > capacitor.config.json
+          cat << 'EOF' > capacitor.config.json
           {
-            "appId": "$BUNDLE_ID",
+            "appId": "hotmail.com.Y2luZH.cindylau9999",
             "appName": "LuminaHaven",
             "webDir": "www"
           }
           EOF
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
-          npx cap add ios
-          npx cap copy ios
+          npm install
+          npx cap add ios || true
+          npx cap sync ios
       - name: Set up code signing and build IPA
         script: |
           set -e
           keychain initialize
-
-          RAW_KEY=$(printf "%s" "$APP_STORE_CONNECT_PRIVATE_KEY" | tr -d '\r')
-          BODY=$(printf "%s" "$RAW_KEY" \
-            | sed -e 's/-----BEGIN PRIVATE KEY-----//g' \
-                  -e 's/-----END PRIVATE KEY-----//g' \
-            | tr -d '[:space:]')
-
-          {
-            printf -- "-----BEGIN PRIVATE KEY-----\n"
-            printf "%s" "$BODY" | fold -w 64
-            printf -- "\n-----END PRIVATE KEY-----\n"
-          } > /tmp/auth_key.p8
-          chmod 600 /tmp/auth_key.p8
-
-          openssl pkcs8 -topk8 -nocrypt -in /tmp/auth_key.p8 -out /tmp/auth_key_clean.p8
-          chmod 600 /tmp/auth_key_clean.p8
-
-          openssl genrsa -out /tmp/cert_private_key.pem 2048
-          chmod 600 /tmp/cert_private_key.pem
-
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --issuer-id "$APP_STORE_CONNECT_ISSUER_ID" \
-            --key-id "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
-            --private-key "@file:/tmp/auth_key_clean.p8" \
-            --certificate-key "@file:/tmp/cert_private_key.pem" \
-            --create
-
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE || true
           keychain add-certificates
-          xcode-project use-profiles --project "ios/App/App.xcodeproj"
-
-          xcode-project build-ipa \
-            --project "ios/App/App.xcodeproj" \
-            --scheme "App"
+          xcode-project use-profiles --warn-only || true
+          cd ios/App
+          mkdir -p $CM_BUILD_DIR/build $CM_BUILD_DIR/ipa
+          xcodebuild archive \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates
+          cat << 'EOF' > $CM_BUILD_DIR/ExportOptions.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>P7L7NH2W5Z</string>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+            -exportPath $CM_BUILD_DIR/ipa \
+            -exportOptionsPlist $CM_BUILD_DIR/ExportOptions.plist \
+            -allowProvisioningUpdates
     artifacts:
-      - build/ios/ipa/*.ipa
+      - $CM_BUILD_DIR/ipa/*.ipa
+      - $CM_BUILD_DIR/build/*.xcarchive
     publishing:
       app_store_connect:
-        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        submit_to_testflight: true
+        auth: integration
+        submit_to_testflight: false
