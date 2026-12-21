@@ -42,6 +42,7 @@ workflows:
           npx cap add ios || true
           npx cap sync ios
           sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/g" ios/App/Podfile || true
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj || true
           pod install --project-directory=ios/App
       - name: Set up code signing and build IPA
         script: |
