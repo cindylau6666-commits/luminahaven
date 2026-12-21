@@ -62,34 +62,24 @@ workflows:
             end
           end
           File.write(podfile, src)
-
-          app_pbx = "ios/App/App.xcodeproj/project.pbxproj"
-          if File.exist?(app_pbx)
-            pbx_src = File.read(app_pbx)
-            pbx_src.gsub!(/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/, "IPHONEOS_DEPLOYMENT_TARGET = 15.0;")
-            File.write(app_pbx, pbx_src)
-          end
           EOF
 
           pod install --project-directory=ios/App
 
           ruby - << 'EOF'
-          pods_pbx = "ios/App/Pods/Pods.xcodeproj/project.pbxproj"
-          if File.exist?(pods_pbx)
-            pbx_src = File.read(pods_pbx)
-            pbx_src.gsub!(/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/, "IPHONEOS_DEPLOYMENT_TARGET = 15.0;")
-            File.write(pods_pbx, pbx_src)
+          ["ios/App/App.xcodeproj/project.pbxproj", "ios/App/Pods/Pods.xcodeproj/project.pbxproj"].each do |pbx|
+            next unless File.exist?(pbx)
+            src = File.read(pbx)
+            src.gsub!(/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/, "IPHONEOS_DEPLOYMENT_TARGET = 15.0;")
+            File.write(pbx, src)
           end
           EOF
       - name: Set up code signing and build IPA
         script: |
           set -euo pipefail
           keychain initialize
-          openssl genrsa -out /tmp/cert_key.pem 2048
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --create \
-            --certificate-key=@file:/tmp/cert_key.pem
+            --type IOS_APP_STORE
           keychain add-certificates
           xcode-project use-profiles
 
