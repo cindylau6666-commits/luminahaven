@@ -1,10 +1,24 @@
-environment:
-  ios_signing:
-    provisioning_profiles:
-      - LUMINAHAVEN_APP_STORE
-    certificates:
-      - LUMINAHAVEN_DIST
-  vars:
-    BUNDLE_ID: "hotmail.com.Y2luZH.cindylau9999"
-    APP_STORE_CONNECT_ISSUER_ID: "9f90852b-806f-47fd-8dce-2f66fc923acf"
-    APP_STORE_CONNECT_KEY_IDENTIFIER: "3RG8GC9MNG"
+workflows:
+  ios-v1-1-standalone:
+    name: LuminaHaven v1.1 Build
+    max_build_duration: 60
+    environment:
+      ios_signing:
+        provisioning_profiles:
+          - LUMINAHAVEN_APP_STORE
+        certificates:
+          - LUMINAHAVEN_DIST
+      vars:
+        BUNDLE_ID: "hotmail.com.Y2luZH.cindylau9999"
+        APP_STORE_CONNECT_ISSUER_ID: "9f90852b-806f-47fd-8dce-2f66fc923acf"
+        APP_STORE_CONNECT_KEY_IDENTIFIER: "3RG8GC9MNG"
+      xcode: latest
+    scripts:
+      - name: Verify standalone HTML package
+        script: |
+          ls -la
+          test -f index.html
+          mkdir -p build/artifacts
+          zip -r build/artifacts/luminahaven-v1.1-web.zip index.html
+    artifacts:
+      - build/artifacts/*.zip
