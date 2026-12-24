@@ -1,36 +1,11 @@
-workflows:
-  ios-v1-1-ipa:
-    name: LuminaHaven v1.1 iOS IPA
-    max_build_duration: 90
-    environment:
-      ios_signing:
-        provisioning_profiles:
-          - LUMINAHAVEN_APP_STORE
-        certificates:
-          - LUMINAHAVEN_DIST
-      vars:
-        BUNDLE_ID: "hotmail.com.Y2luZH.cindylau9999"
-        XCODE_TEAM_ID: "P7L7NH2W5Z"
-        APP_STORE_CONNECT_ISSUER_ID: "9f90852b-806f-47fd-8dce-2f66fc923acf"
-        APP_STORE_CONNECT_KEY_IDENTIFIER: "3RG8GC9MNG"
-      node: latest
-      xcode: latest
-    scripts:
-      - name: Prepare web assets and Capacitor iOS project
-        script: |
-          mkdir -p www
-          cp index.html www/index.html
-          npm install
-          if [ ! -d "ios" ]; then
-            npx cap add ios
-          fi
-          npx cap sync ios
-      - name: Set team ID and build IPA
-        script: |
-          xcode-project use-profiles --project ios/App/App.xcodeproj
-          xcode-project build-ipa \
-            --project ios/App/App.xcodeproj \
-            --scheme App
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
+- name: Set team ID and build IPA
+    script: |
+      set -e
+      set -o pipefail
+      cd ios/App
+      pod install
+      cd ../..
+      xcode-project use-profiles --project ios/App/App.xcodeproj
+      xcode-project build-ipa \
+        --workspace ios/App/App.xcworkspace \
+        --scheme App
