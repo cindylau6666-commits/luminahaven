@@ -1,0 +1,17 @@
+{
+  "name": "luminahaven",
+  "version": "1.1.0",
+  "private": true,
+  "description": "LuminaHaven v1.1 Capacitor iOS wrapper",
+  "scripts": {
+    "cap:add:ios": "cap add ios",
+    "cap:sync:ios": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/ios": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
